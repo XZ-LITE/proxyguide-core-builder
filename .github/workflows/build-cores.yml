@@ -39,13 +39,15 @@ jobs:
           export ANDROID_NDK_HOME="${{ steps.setup-ndk.outputs.ndk-path }}"
           gomobile init
 
+      - name: Clone XTLS/Xray-core (v26.11.9)
+        run: |
+          git clone --depth 1 -b v26.11.9 https://github.com/XTLS/Xray-core.git xray-core-src
+
       - name: Download Go Dependencies
         run: |
           cd libv2ray
-          go get github.com/xtls/xray-core@v26.11.9
           go get golang.org/x/mobile/bind@latest
           go get golang.org/x/mobile@latest
-          go get github.com/sagernet/sing@v0.7.18
           go mod tidy
           go mod download
 
