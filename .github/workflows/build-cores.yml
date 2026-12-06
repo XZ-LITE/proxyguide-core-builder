@@ -15,10 +15,10 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up Go 1.22
+      - name: Set up Go 1.27
         uses: actions/setup-go@v5
         with:
-          go-version: '1.22'
+          go-version: '1.27'
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -42,6 +42,7 @@ jobs:
       - name: Download Go Dependencies
         run: |
           cd libv2ray
+          go get github.com/xtls/xray-core@v26.11.9
           go get golang.org/x/mobile/bind@latest
           go get golang.org/x/mobile@latest
           go get github.com/sagernet/sing@v0.7.18
@@ -88,10 +89,10 @@ jobs:
             cc: x86_64-linux-android28-clang
 
     steps:
-      - name: Set up Go 1.23
+      - name: Set up Go 1.27
         uses: actions/setup-go@v5
         with:
-          go-version: '1.23'
+          go-version: '1.27'
 
       - name: Set up Android NDK r26d
         uses: nttld/setup-ndk@v1
@@ -189,8 +190,8 @@ jobs:
             
             Автоматическая чистая сборка Xray-core и Mihomo.
             
-            - **libv2ray.aar**: Xray-core 1.8.24+ (VLESS Reality, Vision, XHTTP, FakeDNS, TLS Fragment)
-            - **libmihomo.so**: Mihomo MetaCubeX (AmneziaWG, Hysteria 2, gVisor TCP/IP)
+            - **libv2ray.aar**: Xray-core v26.11.9 (VLESS Reality, Vision, XHTTP, FakeDNS, TLS Fragment)
+            - **libmihomo.so**: Mihomo MetaCubeX Alpha / v1.19.34+ (AmneziaWG, Hysteria 2, gVisor TCP/IP)
             
             #### 📦 Как установить в проект ProxyGuide:
             1. Скопируйте `libs/libv2ray.aar` в `app/libs/`
