@@ -1,10 +1,10 @@
-# 🛠️ ProxyGuide Core Builder
+# ProxyGuide Core Builder
 
 Автоматический конвейер сборки чистых нативных ядер **Xray-core** (`libv2ray.aar`) и **Mihomo** (`libmihomo.so`) для Android-клиента ProxyGuide.
 
 ---
 
-### 🚀 Что собирается в этом репозитории:
+### Что собирается в этом репозитории:
 
 1. **`libv2ray.aar` (Xray-core)**
    * **Протоколы:** VLESS (Reality, Vision), VMess, Trojan, Shadowsocks-2022 (SIP022, UoT).
@@ -19,7 +19,7 @@
 
 ---
 
-### 📦 Как запустить сборку:
+### Как запустить сборку:
 
 1. Откройте вкладку **[Actions](https://github.com/XZ-LITE/proxyguide-core-builder/actions)** в вашем репозитории.
 2. В левой колонке выберите воркфлоу **«Build ProxyGuide Cores (Xray & Mihomo)»**.
@@ -29,7 +29,7 @@
 
 ---
 
-### 📥 Как обновить бинарники в ProxyGuide:
+### Как обновить бинарники в ProxyGuide:
 
 1. Распакуйте скачанный архив `ProxyGuide-Cores.zip`.
 2. Замените файл `app/libs/libv2ray.aar` в проекте ProxyGuide.
