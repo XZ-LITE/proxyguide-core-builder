@@ -20,11 +20,10 @@ import (
 	// Preserve gomobile in module graph
 	_ "golang.org/x/mobile/bind"
 
-	_ "github.com/xtls/xray-core/app/stats"
+	corestats "github.com/xtls/xray-core/app/stats"
 	xnet "github.com/xtls/xray-core/common/net"
 	corefilesystem "github.com/xtls/xray-core/common/platform/filesystem"
 	"github.com/xtls/xray-core/core"
-	corestats "github.com/xtls/xray-core/features/stats"
 	"github.com/xtls/xray-core/infra/conf/serial"
 
 	// Register all protocols and features for Xray-core
@@ -211,43 +210,26 @@ func (c *CoreController) QueryAllOutboundTrafficStats() string {
 		return ""
 	}
 
-	statsFeature := c.instance.GetFeature(corestats.ManagerType())
-	if statsFeature == nil {
-		return ""
-	}
-	manager, ok := statsFeature.(corestats.Manager)
-	if !ok {
+	manager := c.instance.Stats
+	if manager == nil {
 		return ""
 	}
 
 	var sb strings.Builder
 	// Visit all outbound traffic counters (format: outbound>>><tag>>>>traffic>>><downlink|uplink>)
-	if visitor, ok := manager.(interface {
-		VisitCounters(func(string, corestats.Counter) bool)
-	}); ok {
-		visitor.VisitCounters(func(name string, counter corestats.Counter) bool {
-			if !strings.HasPrefix(name, "outbound>>>") {
-				return true
-			}
-			parts := strings.Split(name, ">>>")
-			if len(parts) == 4 && parts[2] == "traffic" && parts[1] != "fragment-out" {
-				val := counter.Set(0)
-				if val > 0 {
-					sb.WriteString(fmt.Sprintf("%s,%s,%d;", parts[1], parts[3], val))
-				}
-			}
+	manager.VisitCounters(func(name string, counter corestats.Counter) bool {
+		if !strings.HasPrefix(name, "outbound>>>") {
 			return true
-		})
-	} else {
-		for _, direction := range []string{"downlink", "uplink"} {
-			counterName := fmt.Sprintf("outbound>>>proxy>>>traffic>>>%s", direction)
-			counter := manager.GetCounter(counterName)
-			if counter != nil {
-				val := counter.Set(0)
-				sb.WriteString(fmt.Sprintf("proxy,%s,%d;", direction, val))
+		}
+		parts := strings.Split(name, ">>>")
+		if len(parts) == 4 && parts[2] == "traffic" && parts[1] != "fragment-out" {
+			val := counter.Set(0)
+			if val > 0 {
+				sb.WriteString(fmt.Sprintf("%s,%s,%d;", parts[1], parts[3], val))
 			}
 		}
-	}
+		return true
+	})
 
 	return sb.String()
 }
