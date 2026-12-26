@@ -39,9 +39,9 @@ jobs:
           export ANDROID_NDK_HOME="${{ steps.setup-ndk.outputs.ndk-path }}"
           gomobile init
 
-      - name: Clone XTLS/Xray-core (v26.11.9)
+      - name: Clone XTLS/Xray-core (v26.12.22)
         run: |
-          git clone --depth 1 -b v26.11.9 https://github.com/XTLS/Xray-core.git xray-core-src
+          git clone --depth 1 -b v26.12.22 https://github.com/XTLS/Xray-core.git xray-core-src
 
       - name: Download Go Dependencies
         run: |
@@ -58,8 +58,8 @@ jobs:
           mkdir -p output/libs
           cd libv2ray
           gomobile bind -v \
-            -target=android \
-            -androidapi 21 \
+            -target=android/arm64,android/arm \
+            -androidapi 29 \
             -ldflags="-s -w -buildid= -checklinkname=0" \
             -trimpath \
             -o ../output/libs/libv2ray.aar \
@@ -192,7 +192,7 @@ jobs:
             
             Автоматическая чистая сборка Xray-core и Mihomo.
             
-            - **libv2ray.aar**: Xray-core v26.11.9 (VLESS Reality, Vision, XHTTP, FakeDNS, TLS Fragment)
+            - **libv2ray.aar**: Xray-core v26.12.22 (VLESS Reality/Encryption, Vision, XHTTP, ECH, Finalmask, FakeDNS, TUN, CheckVersionX, FreeOSMemory)
             - **libmihomo.so**: Mihomo MetaCubeX Alpha / v1.19.34+ (AmneziaWG, Hysteria 2, gVisor TCP/IP)
             
             #### 📦 Как установить в проект ProxyGuide:
