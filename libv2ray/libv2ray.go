@@ -77,17 +77,30 @@ func InitCoreEnv(envPath string, key string) {
 	if key != "" {
 		_ = os.Setenv("xray.xudp.basekey", key)
 	}
+	cleanEnvPath := ""
+	if envPath != "" {
+		cleanEnvPath = filepath.Clean(envPath)
+	}
 	corefilesystem.NewFileReader = func(path string) (io.ReadCloser, error) {
-		if _, err := os.Stat(path); err == nil {
-			return os.Open(path)
-		}
-		if envPath != "" {
-			combined := filepath.Join(envPath, path)
-			if _, err := os.Stat(combined); err == nil {
-				return os.Open(combined)
+		if cleanEnvPath != "" {
+			prefix := cleanEnvPath + string(os.PathSeparator)
+			var candidate string
+			if filepath.IsAbs(path) {
+				candidate = filepath.Clean(path)
+			} else {
+				candidate = filepath.Clean(filepath.Join(cleanEnvPath, path))
+			}
+			// Strictly confine file reads inside envPath to prevent ext:../../ path traversal
+			if strings.HasPrefix(candidate, prefix) {
+				if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+					return os.Open(candidate)
+				}
 			}
 		}
-		_, file := filepath.Split(path)
+		file := filepath.Base(path)
+		if file == "" || file == "." || file == ".." || strings.ContainsAny(file, `/\`) {
+			return nil, fmt.Errorf("invalid asset path")
+		}
 		return mobasset.Open(file)
 	}
 }
