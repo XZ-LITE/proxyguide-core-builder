@@ -122,7 +122,7 @@ jobs:
 
           mkdir -p ../output/jniLibs/${{ matrix.arch }}
           go build -v -trimpath \
-            -tags "with_gvisor" \
+            -tags "with_gvisor,cmfa" \
             -ldflags="-s -w -buildid= -extldflags '-Wl,-z,max-page-size=16384' -X 'github.com/metacubex/mihomo/constant.Version=v1.19.36'" \
             -o ../output/jniLibs/${{ matrix.arch }}/libmihomo.so \
             ./
