@@ -102,9 +102,9 @@ jobs:
         with:
           ndk-version: r26d
 
-      - name: Clone MetaCubeX/mihomo
+      - name: Clone MetaCubeX/mihomo (v1.19.36)
         run: |
-          git clone --depth 1 -b Alpha https://github.com/MetaCubeX/mihomo.git mihomo-src
+          git clone --depth 1 -b v1.19.36 https://github.com/MetaCubeX/mihomo.git mihomo-src
 
       - name: Build libmihomo.so (${{ matrix.arch }})
         run: |
@@ -123,7 +123,7 @@ jobs:
           mkdir -p ../output/jniLibs/${{ matrix.arch }}
           go build -v -trimpath \
             -tags "with_gvisor" \
-            -ldflags="-s -w -buildid= -extldflags '-Wl,-z,max-page-size=16384' -X 'github.com/metacubex/mihomo/constant.Version=ProxyGuide-Custom'" \
+            -ldflags="-s -w -buildid= -extldflags '-Wl,-z,max-page-size=16384' -X 'github.com/metacubex/mihomo/constant.Version=v1.19.36'" \
             -o ../output/jniLibs/${{ matrix.arch }}/libmihomo.so \
             ./
 
@@ -193,7 +193,7 @@ jobs:
             Автоматическая чистая сборка Xray-core и Mihomo.
             
             - **libv2ray.aar**: Xray-core v26.12.22 (VLESS Reality/Encryption, Vision, XHTTP, ECH, Finalmask, FakeDNS, TUN, CheckVersionX, FreeOSMemory)
-            - **libmihomo.so**: Mihomo MetaCubeX Alpha / v1.19.34+ (AmneziaWG, Hysteria 2, gVisor TCP/IP)
+            - **libmihomo.so**: Mihomo MetaCubeX v1.19.36 (Naive, Naive UoT, sudoku v2, mieru, AmneziaWG, Hysteria 2, gVisor TCP/IP)
             
             #### 📦 Как установить в проект ProxyGuide:
             1. Скопируйте `libs/libv2ray.aar` в `app/libs/`
