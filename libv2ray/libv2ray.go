@@ -30,11 +30,16 @@ import (
 	_ "github.com/xtls/xray-core/main/distro/all"
 )
 
-var envMu sync.Mutex
+var (
+	envMu          sync.Mutex
+	tunLifecycleMu sync.Mutex
+	activeTunFd    int
+)
 
-func setTunFdEnv(fd int) {
+func setTunFdEnvLocked(fd int) {
 	envMu.Lock()
 	defer envMu.Unlock()
+	activeTunFd = fd
 	if fd > 0 {
 		fdStr := strconv.Itoa(fd)
 		_ = os.Setenv("xray.tun.fd", fdStr)
@@ -45,9 +50,13 @@ func setTunFdEnv(fd int) {
 	}
 }
 
-func unsetTunFdEnv() {
+func unsetTunFdEnvIfOwnedLocked(fd int) {
 	envMu.Lock()
 	defer envMu.Unlock()
+	if fd > 0 && activeTunFd != fd {
+		return
+	}
+	activeTunFd = 0
 	_ = os.Unsetenv("xray.tun.fd")
 	_ = os.Unsetenv("XRAY_TUN_FD")
 }
@@ -118,6 +127,7 @@ type CoreController struct {
 	instance  *core.Instance
 	callback  CoreCallbackHandler
 	isRunning bool
+	activeFd  int
 }
 
 // NewCoreController creates a new CoreController instance
@@ -129,48 +139,56 @@ func NewCoreController(s CoreCallbackHandler) *CoreController {
 
 // StartLoop initializes and starts the Xray core loop with the provided JSON config
 func (c *CoreController) StartLoop(configContent string, fd int) error {
+	tunLifecycleMu.Lock()
 	c.mu.Lock()
 	if c.isRunning {
 		c.mu.Unlock()
+		tunLifecycleMu.Unlock()
 		return errors.New("core is already running")
 	}
 
-	setTunFdEnv(fd)
+	setTunFdEnvLocked(fd)
 
 	rawConfig, err := serial.DecodeJSONConfig(strings.NewReader(configContent))
 	if err != nil {
-		unsetTunFdEnv()
+		unsetTunFdEnvIfOwnedLocked(fd)
 		c.mu.Unlock()
+		tunLifecycleMu.Unlock()
 		return fmt.Errorf("failed to decode config: %w", err)
 	}
 
 	coreConfig, err := rawConfig.Build()
 	if err != nil {
-		unsetTunFdEnv()
+		unsetTunFdEnvIfOwnedLocked(fd)
 		c.mu.Unlock()
+		tunLifecycleMu.Unlock()
 		return fmt.Errorf("failed to build core config: %w", err)
 	}
 
 	server, err := core.New(coreConfig)
 	if err != nil {
-		unsetTunFdEnv()
+		unsetTunFdEnvIfOwnedLocked(fd)
 		c.mu.Unlock()
+		tunLifecycleMu.Unlock()
 		return fmt.Errorf("failed to create core instance: %w", err)
 	}
 
 	if err := server.Start(); err != nil {
 		_ = server.Close()
-		unsetTunFdEnv()
+		unsetTunFdEnvIfOwnedLocked(fd)
 		c.mu.Unlock()
+		tunLifecycleMu.Unlock()
 		return fmt.Errorf("failed to start core instance: %w", err)
 	}
 
 	c.instance = server
 	c.isRunning = true
+	c.activeFd = fd
 	cb := c.callback
 	c.mu.Unlock()
+	tunLifecycleMu.Unlock()
 
-	// Invoke foreign JNI callback strictly outside c.mu to avoid re-entrant deadlock
+	// Invoke foreign JNI callback strictly outside locks to avoid re-entrant deadlock
 	if cb != nil {
 		cb.Startup()
 	}
@@ -180,18 +198,23 @@ func (c *CoreController) StartLoop(configContent string, fd int) error {
 
 // StopLoop gracefully terminates the Xray core instance
 func (c *CoreController) StopLoop() error {
+	tunLifecycleMu.Lock()
 	c.mu.Lock()
 	if !c.isRunning || c.instance == nil {
 		c.mu.Unlock()
+		tunLifecycleMu.Unlock()
 		return nil
 	}
 
 	err := c.instance.Close()
 	c.instance = nil
 	c.isRunning = false
-	unsetTunFdEnv()
+	ownedFd := c.activeFd
+	c.activeFd = 0
+	unsetTunFdEnvIfOwnedLocked(ownedFd)
 	cb := c.callback
 	c.mu.Unlock()
+	tunLifecycleMu.Unlock()
 
 	if cb != nil {
 		cb.Shutdown()
@@ -214,7 +237,8 @@ func (c *CoreController) IsRunning() bool {
 }
 
 // QueryAllOutboundTrafficStats queries traffic statistics from Xray stats manager.
-// Returns formatted string: "tag,direction,value;tag,direction,value;"
+// Returns tab/newline-delimited records: "tag\tdirection\tvalue\n" so tags containing
+// commas or semicolons never corrupt parsing.
 func (c *CoreController) QueryAllOutboundTrafficStats() string {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -238,7 +262,8 @@ func (c *CoreController) QueryAllOutboundTrafficStats() string {
 		if len(parts) == 4 && parts[2] == "traffic" && parts[1] != "fragment-out" {
 			val := counter.Set(0)
 			if val > 0 {
-				sb.WriteString(fmt.Sprintf("%s,%s,%d;", parts[1], parts[3], val))
+				cleanTag := strings.NewReplacer("\t", " ", "\n", " ", "\r", " ").Replace(parts[1])
+				sb.WriteString(fmt.Sprintf("%s\t%s\t%d\n", cleanTag, parts[3], val))
 			}
 		}
 		return true
