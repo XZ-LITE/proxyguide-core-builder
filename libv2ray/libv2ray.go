@@ -1,6 +1,7 @@
 package libv2ray
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -16,6 +17,8 @@ import (
 	"sync"
 	"time"
 
+	"filippo.io/age"
+	"filippo.io/age/armor"
 	mobasset "golang.org/x/mobile/asset"
 	// Preserve gomobile in module graph
 	_ "golang.org/x/mobile/bind"
@@ -354,4 +357,61 @@ func MeasureOutboundDelay(configContent string, testURL string) (int64, error) {
 		duration = 1
 	}
 	return duration, nil
+}
+
+// DecryptAge decrypts an AGE-encrypted subscription payload (ASCII-armored or binary)
+// using one or more newline-separated secret keys (supports both post-quantum AGE-SECRET-KEY-PQ-1...
+// and classic X25519 AGE-SECRET-KEY-1... identities).
+func DecryptAge(ciphertext []byte, secretKeys string) ([]byte, error) {
+	trimmedKeys := strings.TrimSpace(secretKeys)
+	if trimmedKeys == "" {
+		return nil, errors.New("empty age secret key")
+	}
+	identities, err := age.ParseIdentities(strings.NewReader(trimmedKeys))
+	if err != nil {
+		return nil, fmt.Errorf("invalid age secret key: %w", err)
+	}
+	if len(identities) == 0 {
+		return nil, errors.New("no valid age identities found")
+	}
+
+	trimmedData := bytes.TrimSpace(ciphertext)
+	var src io.Reader = bytes.NewReader(ciphertext)
+	if bytes.HasPrefix(trimmedData, []byte(armor.Header)) {
+		src = armor.NewReader(bytes.NewReader(trimmedData))
+	}
+
+	decReader, err := age.Decrypt(src, identities...)
+	if err != nil {
+		return nil, fmt.Errorf("age decrypt failed: %w", err)
+	}
+
+	// Cap decrypted subscription size at 16 MiB to prevent OOM on hostile payloads
+	const maxPlaintext = 16 * 1024 * 1024
+	out, err := io.ReadAll(io.LimitReader(decReader, maxPlaintext+1))
+	if err != nil {
+		return nil, fmt.Errorf("age read failed: %w", err)
+	}
+	if len(out) > maxPlaintext {
+		return nil, errors.New("decrypted subscription exceeds 16 MiB limit")
+	}
+	return out, nil
+}
+
+// GenerateAgeKeyPair generates a new AGE keypair and returns "publicKey\nsecretKey".
+// When postQuantum is true, generates a hybrid ML-KEM-768 + X25519 keypair (age1pq1... / AGE-SECRET-KEY-PQ-1...).
+// When false, generates a classic X25519 keypair (age1... / AGE-SECRET-KEY-1...).
+func GenerateAgeKeyPair(postQuantum bool) (string, error) {
+	if postQuantum {
+		id, err := age.GenerateHybridIdentity()
+		if err != nil {
+			return "", fmt.Errorf("generate pq age identity: %w", err)
+		}
+		return id.Recipient().String() + "\n" + id.String(), nil
+	}
+	id, err := age.GenerateX25519Identity()
+	if err != nil {
+		return "", fmt.Errorf("generate x25519 age identity: %w", err)
+	}
+	return id.Recipient().String() + "\n" + id.String(), nil
 }
